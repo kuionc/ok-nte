@@ -7,7 +7,6 @@ import copy
 # Upstream task entries that are Windows-only for now.
 _WINDOWS_ONLY_TASKS = {
     "src.tasks.onetime.LauncherTask",
-    "src.tasks.trigger.SoundTriggerTask",
     "src.tasks.trigger.AutoLoginTask",
 }
 

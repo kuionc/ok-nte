@@ -14,9 +14,11 @@ upstream without touching game tasks or vision logic.
 - Input: libei (EIS) sender connected directly to gamescope's
   `$XDG_RUNTIME_DIR/gamescope-<n>-ei` socket. This matches MaaFramework's Linux
   `EiInput` and does not depend on host compositor focus or visibility.
-- Windows-only features (sound triggers, audio routing, mouse blocker, screen
-  saver detection, updater, launcher integration) are disabled or replaced at
-  the adapter boundary.
+- Audio: a dedicated PipeWire null sink (`ok_nte_game`) receives game audio
+  (`PULSE_SINK=ok_nte_game`); its monitor is looped back to the current default
+  output and captured by `parec` for the upstream sound trigger.
+- Windows-only features (mouse blocker, screen saver detection, updater,
+  launcher integration) are disabled or replaced at the adapter boundary.
 - Replacements of ok-script internals live in one bootstrap module with an
   explicit patch list, so upstream API changes are easy to locate.
 
@@ -32,9 +34,22 @@ linux_port/
   interaction.py             linux NTEInteraction backed by libei
   capture_gamescope.py       PipeWire capture backend
   input_libei.py             libei/EIS input into gamescope
+  audio_pipewire.py          game audio sink, loopback and monitor capture
   runtime.py                 gamescope pid/runtime file helpers
   win32_import_shim.py       import-time compatibility only
 ```
+
+Audio route CLI (wraps any command, keeps the sink alive until it exits):
+
+```sh
+.venv/bin/python -m linux_port.audio_pipewire -- <gamescope command...>
+```
+
+The command runs with `PULSE_SINK=ok_nte_game`, while the sink monitor is played
+back to the default physical output and captured for the sound trigger. The
+sink and loopback modules are unloaded when the command exits. Sound trigger is
+re-enabled in the task list and remains disabled by the task's own default
+configuration until the user enables it.
 
 The initial integration keeps the UI launchable without gamescope running: capture
 and input connect lazily and report unavailable until gamescope is started. The
@@ -52,12 +67,12 @@ uv pip install --python .venv/bin/python -r linux_port/requirements-linux.txt
 .venv/bin/python run_linux.py
 ```
 
-`linux_port/requirements-linux.txt` pins the initial UI/vision set only.
+`linux_port/requirements-linux.txt` pins the UI, vision and audio DSP
+dependencies (librosa/scipy/soundfile; sounddevice is not needed).
 PyGObject builds from source and needs meson/ninja plus glib/gstreamer/cairo
-development headers (already present on this machine). Audio libraries
-(librosa/scipy/sounddevice) are intentionally not installed yet. `icons/`,
-`assets/` and `ok_templates/` are checked out; the UI starts without missing
-model/preset errors.
+development headers (already present on this machine). `icons/`, `assets/` and
+`ok_templates/` are checked out; the UI starts without missing model/preset
+errors.
 
 ## Verified on 2026-12-19
 
@@ -83,3 +98,8 @@ model/preset errors.
   title `ok-nte dev   — ok-nte`), after fetching `icons`, `assets` and
   `ok_templates`. OCR initialized with OpenVINO on CPU and the target detector
   loaded `assets/openvino/target/best.xml` without errors.
+- `audio_pipewire.py` created the null sink and loopback to the default output
+  without changing the default sink, captured a test tone from its monitor, and
+  removed the sink on cleanup. With the route active, SoundCombatContext started
+  SoundListener using `PipeWire monitor (ok_nte_game)`. Real game/Proton routing
+  through `PULSE_SINK` still needs an in-game check.

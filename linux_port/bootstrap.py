@@ -56,11 +56,24 @@ def _patch_ok_windows_only_ui() -> None:
     run_bar.RunBar._rebind_hotkey = staticmethod(lambda hotkey: None)
 
 
-def _patch_upstream_runtime() -> None:
-    """Disable Windows-only background services until their Linux ports exist."""
-    from src.runtime.services import RuntimeServices
+def _install_audio_capture() -> None:
+    """Replace WASAPI process loopback with the PipeWire sink-monitor source."""
+    import sys
+    import types
 
-    RuntimeServices._init_sound_context = lambda self: None
+    fake = types.ModuleType("src.sound_trigger.capture.process_loopback")
+
+    class ProcessLoopbackSource:
+        pass
+
+    fake.ProcessLoopbackSource = ProcessLoopbackSource
+    sys.modules.setdefault("src.sound_trigger.capture.process_loopback", fake)
+
+    import src.sound_trigger.capture as capture_module
+    from linux_port.audio_pipewire import create_capture_source
+
+    capture_module.create_capture_source = create_capture_source
+    capture_module.ProcessLoopbackSource = ProcessLoopbackSource
 
 
 def _patch_ok_device_manager() -> None:
@@ -101,7 +114,7 @@ def main(*, debug: bool = False) -> None:
     _patch_ok_interaction_imports()
     _patch_ok_screenshot_fonts()
     _patch_ok_windows_only_ui()
-    _patch_upstream_runtime()
+    _install_audio_capture()
 
     # Install the DeviceManager replacement before OK() is constructed.
     _patch_ok_device_manager()
