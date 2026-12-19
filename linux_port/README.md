@@ -14,9 +14,11 @@ upstream without touching game tasks or vision logic.
 - Input: libei (EIS) sender connected directly to gamescope's
   `$XDG_RUNTIME_DIR/gamescope-<n>-ei` socket. This matches MaaFramework's Linux
   `EiInput` and does not depend on host compositor focus or visibility.
-- Audio: a dedicated PipeWire null sink (`ok_nte_game`) receives game audio
-  (`PULSE_SINK=ok_nte_game`); its monitor is looped back to the current default
-  output and captured by `parec` for the upstream sound trigger.
+- Audio: a dedicated PipeWire null sink (`ok_nte_game`) receives game audio;
+  its monitor is looped back to the current default output and captured by
+  `parec` for the upstream sound trigger. The route runs a watcher that moves
+  sink inputs whose `application.name` matches `OK_NTE_AUDIO_APPS` (default
+  `NTE`) onto the sink, because NTE's PipeWire stream ignored `PULSE_SINK`.
 - Windows-only features (mouse blocker, screen saver detection, updater,
   launcher integration) are disabled or replaced at the adapter boundary.
 - Replacements of ok-script internals live in one bootstrap module with an
@@ -101,5 +103,13 @@ errors.
 - `audio_pipewire.py` created the null sink and loopback to the default output
   without changing the default sink, captured a test tone from its monitor, and
   removed the sink on cleanup. With the route active, SoundCombatContext started
-  SoundListener using `PipeWire monitor (ok_nte_game)`. Real game/Proton routing
-  through `PULSE_SINK` still needs an in-game check.
+  SoundListener using `PipeWire monitor (ok_nte_game)`.
+- Real Steam launch test (AppID 4706890, headless gamescope): NTE's audio streams
+  (`application.name = "NTE"`) initially went to the default sink despite
+  `PULSE_SINK=ok_nte_game`; the watcher moved them to `ok_nte_game`, the monitor
+  capture produced non-zero PCM, and the default sink monitor also had audio,
+  confirming the loopback fan-out. The physical output stayed unchanged.
+- In the same real NTE session, the PipeWire capture returned changing 1920x1080
+  frames of the game; a libei click at (1868, 47) opened the in-game settings
+  panel and an ESC key closed it. Steam launch options and all test processes
+  were restored/cleaned up afterwards.

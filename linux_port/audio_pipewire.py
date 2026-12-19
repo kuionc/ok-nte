@@ -47,13 +47,20 @@ class PipeWireAudioRoute:
         *,
         connect_output: bool = True,
         latency_msec: int = 20,
+        app_names: tuple[str, ...] | None = None,
     ):
         self.sink_name = sink_name
         self.connect_output = connect_output
         self.latency_msec = latency_msec
+        if app_names is None:
+            configured = os.environ.get("OK_NTE_AUDIO_APPS", "NTE")
+            app_names = tuple(name.strip() for name in configured.split(",") if name.strip())
+        self.app_names = app_names
         self._null_module: str | None = None
         self._loopback_module: str | None = None
         self.output_sink: str | None = None
+        self._watch_stop = threading.Event()
+        self._watch_thread: threading.Thread | None = None
 
     @property
     def env(self) -> dict[str, str]:
@@ -79,11 +86,56 @@ class PipeWireAudioRoute:
                     f"latency_msec={self.latency_msec}",
                     "source_dont_move=true",
                 )
+            if self.app_names:
+                self._watch_stop = threading.Event()
+                self._watch_thread = threading.Thread(
+                    target=self._watch_streams, name="ok-nte-audio-route", daemon=True
+                )
+                self._watch_thread.start()
         except Exception:
             self.stop()
             raise
 
+    def _sink_index(self, name: str) -> str | None:
+        for line in _pactl("list", "short", "sinks").splitlines():
+            fields = line.split("\t")
+            if len(fields) > 1 and fields[1] == name:
+                return fields[0]
+        return None
+
+    def _move_matching_streams(self, target_index: str) -> None:
+        import re
+
+        output = _pactl("list", "sink-inputs")
+        blocks = re.split(r"(?=^Sink Input #)", output, flags=re.M)
+        wanted = set(self.app_names)
+        for block in blocks:
+            match = re.match(r"Sink Input #(\d+)", block)
+            if not match:
+                continue
+            app = re.search(r'application\.name = "([^"]*)"', block)
+            if not app or app.group(1) not in wanted:
+                continue
+            sink = re.search(r"^\s*Sink: (\d+)", block, flags=re.M)
+            if sink and sink.group(1) == target_index:
+                continue
+            _pactl("move-sink-input", match.group(1), self.sink_name)
+
+    def _watch_streams(self) -> None:
+        while not self._watch_stop.is_set():
+            try:
+                target = self._sink_index(self.sink_name)
+                if target is not None:
+                    self._move_matching_streams(target)
+            except Exception:
+                pass
+            self._watch_stop.wait(0.5)
+
     def stop(self) -> None:
+        self._watch_stop.set()
+        thread, self._watch_thread = self._watch_thread, None
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=2.0)
         loopback, self._loopback_module = self._loopback_module, None
         null, self._null_module = self._null_module, None
         for module in (loopback, null):
@@ -215,13 +267,30 @@ def _main(argv: list[str] | None = None) -> int:
     if not args:
         print("usage: python -m linux_port.audio_pipewire -- <command> [args...]")
         return 2
+    import signal
+
     sink = os.environ.get("OK_NTE_AUDIO_SINK") or DEFAULT_SINK_NAME
     route = PipeWireAudioRoute(sink, connect_output=True)
     route.start()
+    proc = None
     try:
         env = dict(os.environ, **route.env)
-        return subprocess.run(args, env=env).returncode
+        proc = subprocess.Popen(args, env=env)
+
+        def _forward(signum, frame):
+            if proc.poll() is None:
+                proc.terminate()
+
+        signal.signal(signal.SIGTERM, _forward)
+        signal.signal(signal.SIGINT, _forward)
+        return proc.wait()
     finally:
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
         route.stop()
 
 
