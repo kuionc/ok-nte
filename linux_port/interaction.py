@@ -97,8 +97,20 @@ class LinuxNTEInteraction(NTEInteraction):
         if inp is not None:
             inp.close()
 
-    def try_activate(self, force=False):
+    def activate(self, hwnd=None):
+        """Windows PostMessage activation is not needed; verify libei is usable."""
+        try:
+            self._ensure_input()
+            return True
+        except Exception as exc:
+            logger.warning(f"libei input is not available: {exc}")
+            return False
+
+    def deactivate(self, hwnd=None):
         return True
+
+    def try_activate(self, force=False):
+        return self.activate()
 
     def block_input(self):
         with self._input_lock:
@@ -138,13 +150,14 @@ class LinuxNTEInteraction(NTEInteraction):
             inp.mouse_up(button)
         return True
 
-    def move(self, x, y):
+    def move(self, x, y, down_btn=0):
         px, py = self._resolve_xy(x, y)
         with self._input_lock:
             self._ensure_input().move_abs(px, py)
         return True
 
-    def mouse_down(self, x=-1, y=-1, button="left", **kwargs):
+    def mouse_down(self, x=-1, y=-1, name=None, key="left", **kwargs):
+        button = kwargs.get("button", key)
         btn = _BUTTONS.get(str(button).lower(), BTN_LEFT)
         px, py = self._resolve_xy(x, y)
         with self._input_lock:
@@ -154,11 +167,15 @@ class LinuxNTEInteraction(NTEInteraction):
             inp.mouse_down(btn)
         return True
 
-    def mouse_up(self, button="left", **kwargs):
+    def mouse_up(self, key="left", **kwargs):
+        button = kwargs.get("button", key)
         btn = _BUTTONS.get(str(button).lower(), BTN_LEFT)
         with self._input_lock:
             self._ensure_input().mouse_up(btn)
         return True
+
+    def right_click(self, x=-1, y=-1, move_back=False, name=None):
+        return self.click(x, y, move_back=move_back, name=name, key="right")
 
     def swipe(self, x1, y1, x2, y2, duration=500, settle_time=0):
         start = self._resolve_xy(x1, y1)
@@ -208,7 +225,7 @@ class LinuxNTEInteraction(NTEInteraction):
             self._ensure_input().key_up(code)
         return True
 
-    def input_text(self, text):
+    def input_text(self, text, activate=True):
         with self._input_lock:
             self._ensure_input().text(str(text))
         return True
