@@ -41,6 +41,24 @@ and input connect lazily and report unavailable until gamescope is started. The
 gamescope PID is read from `OK_NTE_GAMESCOPE_PID` or from
 `$XDG_RUNTIME_DIR/ok-nte-gamescope.json` (`{"pid": ...}`).
 
+## Runtime environment
+
+Python 3.12 is managed by uv outside the system Python (CachyOS currently ships
+3.14, while ok-nte requires 3.12):
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r linux_port/requirements-linux.txt
+.venv/bin/python run_linux.py
+```
+
+`linux_port/requirements-linux.txt` pins the initial UI/vision set only.
+PyGObject builds from source and needs meson/ninja plus glib/gstreamer/cairo
+development headers (already present on this machine). Audio libraries
+(librosa/scipy/sounddevice) are intentionally not installed yet. `icons/` is
+checked out for the UI; `assets/` and `ok_templates/` are still deferred, so
+missing model/preset errors at startup are expected until the next stage.
+
 ## Verified on 2026-12-19
 
 - gamescope 3.17.0 exposes a `Video/Source` node named `gamescope`; the node's
