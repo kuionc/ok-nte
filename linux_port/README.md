@@ -55,9 +55,9 @@ uv pip install --python .venv/bin/python -r linux_port/requirements-linux.txt
 `linux_port/requirements-linux.txt` pins the initial UI/vision set only.
 PyGObject builds from source and needs meson/ninja plus glib/gstreamer/cairo
 development headers (already present on this machine). Audio libraries
-(librosa/scipy/sounddevice) are intentionally not installed yet. `icons/` is
-checked out for the UI; `assets/` and `ok_templates/` are still deferred, so
-missing model/preset errors at startup are expected until the next stage.
+(librosa/scipy/sounddevice) are intentionally not installed yet. `icons/`,
+`assets/` and `ok_templates/` are checked out; the UI starts without missing
+model/preset errors.
 
 ## Verified on 2026-12-19
 
@@ -76,3 +76,10 @@ missing model/preset errors at startup are expected until the next stage.
   left/right clicks, keyboard input, relative pointer motion and discrete scroll
   to an X11/GTK probe window without host focus and without taking over the
   desktop. libei discrete scroll uses 120 units per wheel notch.
+- The full LinuxDeviceManager adapter chain was exercised against a headless
+  gamescope probe: capture connected, returned a 1920x1080 uint8 frame, and a
+  click plus the 'a' key were received by the probe window.
+- `run_linux.py` launched the upstream Qt UI both offscreen and in niri (window
+  title `ok-nte dev   — ok-nte`), after fetching `icons`, `assets` and
+  `ok_templates`. OCR initialized with OpenVINO on CPU and the target detector
+  loaded `assets/openvino/target/best.xml` without errors.
