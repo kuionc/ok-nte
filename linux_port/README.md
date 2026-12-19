@@ -23,14 +23,23 @@ upstream without touching game tasks or vision logic.
 ## Layout
 
 ```text
-run_linux.py                 entry point (not implemented yet)
+run_linux.py                 entry point
 linux_port/
-  bootstrap.py               install adapter overrides before ok starts (planned)
-  config_linux.py            overlay of the upstream config (planned)
-  capture_gamescope.py       PipeWire capture backend (initial implementation)
-  input_libei.py             libei/EIS input into gamescope (initial implementation)
-  win32_import_shim.py       import-time compatibility only (planned)
+  bootstrap.py               install adapter overrides before ok starts
+  config_linux.py            overlay of the upstream config
+  device.py                  DeviceManager replacement for gamescope
+  capture_method.py          ok-script capture backend adapter
+  interaction.py             linux NTEInteraction backed by libei
+  capture_gamescope.py       PipeWire capture backend
+  input_libei.py             libei/EIS input into gamescope
+  runtime.py                 gamescope pid/runtime file helpers
+  win32_import_shim.py       import-time compatibility only
 ```
+
+The initial integration keeps the UI launchable without gamescope running: capture
+and input connect lazily and report unavailable until gamescope is started. The
+gamescope PID is read from `OK_NTE_GAMESCOPE_PID` or from
+`$XDG_RUNTIME_DIR/ok-nte-gamescope.json` (`{"pid": ...}`).
 
 ## Verified on 2026-12-19
 
