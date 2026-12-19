@@ -11,8 +11,9 @@ upstream without touching game tasks or vision logic.
   application.
 - Capture: gamescope PipeWire `Video/Source` node, consumed through GStreamer
   `pipewiresrc`.
-- Input: try XTest against gamescope's inner XWayland display first; fall back to
-  a `/dev/uinput` virtual mouse/keyboard with focus checks.
+- Input: libei (EIS) sender connected directly to gamescope's
+  `$XDG_RUNTIME_DIR/gamescope-<n>-ei` socket. This matches MaaFramework's Linux
+  `EiInput` and does not depend on host compositor focus or visibility.
 - Windows-only features (sound triggers, audio routing, mouse blocker, screen
   saver detection, updater, launcher integration) are disabled or replaced at
   the adapter boundary.
@@ -27,7 +28,7 @@ linux_port/
   bootstrap.py               install adapter overrides before ok starts (planned)
   config_linux.py            overlay of the upstream config (planned)
   capture_gamescope.py       PipeWire capture backend (initial implementation)
-  uinput.py                  virtual mouse/keyboard following Maa UInput (initial implementation)
+  input_libei.py             libei/EIS input into gamescope (initial implementation)
   win32_import_shim.py       import-time compatibility only (planned)
 ```
 
@@ -41,7 +42,10 @@ linux_port/
 - To get a 1920x1080 stream, gamescope must run fullscreen (or headless). A
   windowed gamescope tiled by niri exposes its host window size instead (observed
   942x1056), which is not suitable for ok-nte's 1920x1080 templates.
-- `/dev/uinput` is writable by the current user through the `input` group.
-- UInput end-to-end click/key verification through a focused gamescope window is
-  still pending; it needs a short period without physical mouse/keyboard input so
-  host focus does not change during the test.
+- MXU's Linux-Gamescope controller uses PipeWire (screencap_method 4) plus libei
+  (input_method 4) with an EIS socket such as
+  `/run/user/1000/gamescope-0-ei`. It does not use uinput for this mode.
+- `input_libei.py` connected to a headless gamescope EIS socket and delivered
+  left/right clicks, keyboard input, relative pointer motion and discrete scroll
+  to an X11/GTK probe window without host focus and without taking over the
+  desktop. libei discrete scroll uses 120 units per wheel notch.
