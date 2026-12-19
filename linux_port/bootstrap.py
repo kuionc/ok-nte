@@ -76,6 +76,14 @@ def _install_audio_capture() -> None:
     capture_module.ProcessLoopbackSource = ProcessLoopbackSource
 
 
+def _mark_game_capture_ready(ok_instance) -> None:
+    """The Windows LauncherTask is filtered out, so set its readiness flag here."""
+    executor = getattr(ok_instance, "task_executor", None)
+    scene = getattr(executor, "scene", None)
+    if scene is not None and hasattr(scene, "set_game_capture_ready"):
+        scene.set_game_capture_ready(True)
+
+
 def _patch_ok_device_manager() -> None:
     import ok
     import ok.device.DeviceManager as dm
@@ -126,4 +134,5 @@ def main(*, debug: bool = False) -> None:
         config["debug"] = True
 
     ok_instance = ok.OK(config)
+    _mark_game_capture_ready(ok_instance)
     ok_instance.start()
