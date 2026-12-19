@@ -19,21 +19,29 @@ upstream without touching game tasks or vision logic.
 - Replacements of ok-script internals live in one bootstrap module with an
   explicit patch list, so upstream API changes are easy to locate.
 
-## Planned layout
+## Layout
 
 ```text
 run_linux.py                 entry point (not implemented yet)
 linux_port/
-  bootstrap.py               install adapter overrides before ok starts
-  config_linux.py            overlay of the upstream config
-  capture_gamescope.py       PipeWire capture backend
-  input_xtest.py             gamescope inner XWayland input
-  input_uinput.py            fallback virtual input
-  win32_import_shim.py       import-time compatibility only
+  bootstrap.py               install adapter overrides before ok starts (planned)
+  config_linux.py            overlay of the upstream config (planned)
+  capture_gamescope.py       PipeWire capture backend (initial implementation)
+  uinput.py                  virtual mouse/keyboard following Maa UInput (initial implementation)
+  win32_import_shim.py       import-time compatibility only (planned)
 ```
 
-## Status
+## Verified on 2026-12-19
 
-Scaffolding only. No runtime adapter is implemented yet. The next step is a
-minimal probe that launches gamescope, discovers its PipeWire node, and checks
-whether XTest is available on the inner XWayland display.
+- gamescope 3.17.0 exposes a `Video/Source` node named `gamescope`; the node's
+  `object.serial` can be matched to the gamescope process via the PipeWire
+  client's `application.process.id`.
+- GStreamer `pipewiresrc` consumes that node with no portal. `capture_gamescope.py`
+  returned changing 1920x1080 BGR frames from a headless gamescope running glxgears.
+- To get a 1920x1080 stream, gamescope must run fullscreen (or headless). A
+  windowed gamescope tiled by niri exposes its host window size instead (observed
+  942x1056), which is not suitable for ok-nte's 1920x1080 templates.
+- `/dev/uinput` is writable by the current user through the `input` group.
+- UInput end-to-end click/key verification through a focused gamescope window is
+  still pending; it needs a short period without physical mouse/keyboard input so
+  host focus does not change during the test.
