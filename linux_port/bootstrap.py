@@ -30,6 +30,39 @@ class _Unavailable:
         return _Unavailable(f"{self._name}.{item}")
 
 
+def _patch_ok_screenshot_fonts() -> None:
+    """Avoid ok-script's None font path on Linux when %WINDIR% has no fonts."""
+    import ok.core.screenshot as screenshot
+
+    original = screenshot.find_first_existing_file
+
+    def find_first(names, folder):
+        return original(names, folder) or ""
+
+    screenshot.find_first_existing_file = find_first
+
+
+def _patch_ok_windows_only_ui() -> None:
+    """Disable ok-script UI paths that assume Win32 APIs on Linux."""
+    from ok.ui.qt import MainWindow as main_window_module
+    from ok.ui.qt.shell import run_bar
+
+    cls = main_window_module.MainWindow
+    cls._system_accent = lambda self, *args, **kwargs: None
+    cls._startup_update_check = lambda self: None
+
+    run_bar.RunBar._release_hotkey = lambda self: None
+    run_bar.RunBar._check_hotkey = lambda self: None
+    run_bar.RunBar._rebind_hotkey = staticmethod(lambda hotkey: None)
+
+
+def _patch_upstream_runtime() -> None:
+    """Disable Windows-only background services until their Linux ports exist."""
+    from src.runtime.services import RuntimeServices
+
+    RuntimeServices._init_sound_context = lambda self: None
+
+
 def _patch_ok_device_manager() -> None:
     import ok
     import ok.device.DeviceManager as dm
@@ -54,6 +87,10 @@ def main(*, debug: bool = False) -> None:
     if repo_root not in sys.path:
         sys.path.insert(0, repo_root)
 
+    # ok-script's Screenshot init reads %WINDIR%\Fonts even on Linux; it falls
+    # back to Pillow's default font when no Windows font is found.
+    os.environ.setdefault("WINDIR", "/nonexistent")
+
     from linux_port.win32_import_shim import install as install_win32_shim
 
     install_win32_shim()
@@ -62,6 +99,9 @@ def main(*, debug: bool = False) -> None:
     import ok  # noqa: F401
 
     _patch_ok_interaction_imports()
+    _patch_ok_screenshot_fonts()
+    _patch_ok_windows_only_ui()
+    _patch_upstream_runtime()
 
     # Install the DeviceManager replacement before OK() is constructed.
     _patch_ok_device_manager()

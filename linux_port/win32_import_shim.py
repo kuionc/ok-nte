@@ -13,7 +13,7 @@ import sys
 import types
 
 
-class WindowsOnlyError(RuntimeError):
+class WindowsOnlyError(OSError):
     """Raised when upstream code tries to use a Windows-only API on Linux."""
 
 
@@ -52,7 +52,9 @@ def _dummy_library(name: str) -> _Unavailable:
 
 class _DummyWindll:
     def __getattr__(self, name: str):
-        return _dummy_library(f"windll.{name}")
+        # Match native Linux ctypes, where ctypes.windll does not exist. Upstream
+        # feature probes catch AttributeError and fall back to cross-platform paths.
+        raise AttributeError(f"ctypes.windll.{name} is only available on Windows")
 
 
 _WINDOWS_MODULES = (
@@ -72,7 +74,6 @@ _WINDOWS_MODULES = (
     "pywintypes",
     "pythoncom",
     "winreg",
-    "msvcrt",
     "winsound",
     "comtypes",
     "comtypes.client",

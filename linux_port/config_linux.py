@@ -18,6 +18,12 @@ def _filter_tasks(tasks):
 
 def build_config() -> dict:
     """Build the ok-nte config without editing upstream src/config.py."""
+    # Audio routing is not ported yet; avoid importing sounddevice/PortAudio
+    # when upstream config builds the (later removed) routing option.
+    from src.audio import routing_config
+
+    routing_config.discover_output_devices = lambda: list(routing_config.DEFAULT_DEVICE_OPTIONS)
+
     from src import config as upstream_config
     from linux_port.interaction import LinuxNTEInteraction
     from linux_port.device import CAPTURE_NAME
